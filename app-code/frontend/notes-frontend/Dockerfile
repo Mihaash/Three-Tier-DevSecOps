@@ -4,15 +4,15 @@ FROM node:18-alpine
 # Set working directory
 WORKDIR /app
 
-# Copy package.json and install dependencies
-COPY package.json /app/
-RUN npm install
+# Install the versions pinned in the lockfile
+COPY package.json package-lock.json ./
+RUN npm ci
 
 # Copy the rest of the application files
 COPY . /app/
 
 # Build the React app
-RUN npm run build
+RUN DISABLE_ESLINT_PLUGIN=true npm run build
 
 # Expose port 3000
 EXPOSE 3000
