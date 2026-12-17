@@ -29,7 +29,7 @@ spec:
         fsGroup: 2000
       containers:
       - name: api
-        image: 568339496002.dkr.ecr.us-west-2.amazonaws.com/backend:latest
+        image: 568339496002.dkr.ecr.us-west-2.amazonaws.com/backend:10
         imagePullPolicy: Always
         securityContext:
           allowPrivilegeEscalation: false
