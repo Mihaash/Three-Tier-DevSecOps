@@ -110,6 +110,22 @@ Both `jenkinsfile-backend` and `jenkinsfile-frontend` run the same stages:
 
 ---
 
+## Run locally with Docker Compose
+
+Create `three-tier-network` once and set a local database password in the ignored `.env` file.
+
+```bash
+docker network inspect three-tier-network >/dev/null 2>&1 || docker network create three-tier-network
+# Run once from the repository root. Keep .env if it already exists.
+test -e .env || (umask 077 && printf 'POSTGRES_PASSWORD=%s\n' "$(openssl rand -hex 24)" > .env)
+docker compose up --build -d --wait
+```
+
+Open http://localhost:3000. The Django API is available at http://127.0.0.1:8000/api/notes/,
+and PostgreSQL is reachable from the backend as `postgres-svc`. If you started the frontend
+or backend manually, stop those containers before starting Compose so it can use ports 3000 and 8000.
+Compose keeps notes in the `postgres-data` volume between runs.
+
 ## Prerequisites
 
 - An AWS account and the AWS CLI configured locally

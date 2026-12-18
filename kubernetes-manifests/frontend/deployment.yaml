@@ -46,8 +46,6 @@ spec:
         env:
           - name: npm_config_cache
             value: /var/cache/npm
-          - name: REACT_APP_BACKEND_URL
-            value: "http://api.dovz.shop/api/notes/"
         ports:
         - containerPort: 3000
         startupProbe:

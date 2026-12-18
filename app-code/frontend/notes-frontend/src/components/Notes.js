@@ -1,112 +1,129 @@
-import React, { useState, useEffect } from 'react';
-import axios from 'axios';
-import { TextField, Button, Typography, Container, Box, Grid, Card, CardContent, CardActions, Paper } from '@mui/material';
+import React, { useCallback, useEffect, useState } from 'react';
+import {
+    Alert, Button, CircularProgress, TextField,
+} from '@mui/material';
+import api from '../axios';
+import './Notes.css';
 
-const Notes = () => {
+const notesPath = '/api/notes/';
+const noteDate = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' });
+
+export default function Notes() {
     const [notes, setNotes] = useState([]);
     const [title, setTitle] = useState('');
     const [content, setContent] = useState('');
+    const [loading, setLoading] = useState(true);
+    const [saving, setSaving] = useState(false);
+    const [loadError, setLoadError] = useState(false);
+    const [saveError, setSaveError] = useState(false);
 
-    useEffect(() => {
-        fetchNotes();
+    const loadNotes = useCallback(async (signal) => {
+        setLoading(true);
+        setLoadError(false);
+        try {
+            const { data } = await api.get(notesPath, { signal });
+            if (!signal?.aborted) setNotes(data);
+        } catch {
+            if (!signal?.aborted) setLoadError(true);
+        } finally {
+            if (!signal?.aborted) setLoading(false);
+        }
     }, []);
 
-    const fetchNotes = async () => {
-        const response = await axios.get('/api/notes/');
-        setNotes(response.data);
-    };
+    useEffect(() => {
+        const controller = new AbortController();
+        loadNotes(controller.signal);
+        return () => controller.abort();
+    }, [loadNotes]);
 
-    const addNote = async () => {
-        const response = await axios.post('/api/notes/', { title, content });
-        setNotes([...notes, response.data]);
-        setTitle('');
-        setContent('');
-    };
+    async function addNote(event) {
+        event.preventDefault();
+        if (saving || loading || loadError || !title.trim() || !content.trim()) return;
+
+        setSaving(true);
+        setSaveError(false);
+        try {
+            const { data } = await api.post(notesPath, { title: title.trim(), content: content.trim() });
+            setNotes((current) => [data, ...current]);
+            setTitle('');
+            setContent('');
+        } catch {
+            setSaveError(true);
+        } finally {
+            setSaving(false);
+        }
+    }
 
     return (
-        <Paper
-            sx={{
-                backgroundColor: 'rgb(135,206,250)', // Light blue background
-                minHeight: '100vh',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                padding: 4,
-            }}
-        >
-            <Container maxWidth="lg">
-                <Box display="flex" justifyContent="space-between">
-                    <Box flex={1} mr={4}>
-                        <Typography variant="h4" gutterBottom sx={{ textAlign: 'center', marginBottom: 4 }}>
-                            Add a New Note
-                        </Typography>
-                        <Box
-                            mb={4}
-                            component="form"
-                            sx={{
-                                display: 'flex',
-                                flexDirection: 'column',
-                                gap: 2,
-                                backgroundColor: 'white',
-                                padding: 3,
-                                borderRadius: 2,
-                                boxShadow: 3,
-                            }}
-                        >
-                            <TextField
-                                fullWidth
-                                label="Title"
-                                value={title}
-                                onChange={(e) => setTitle(e.target.value)}
-                                variant="outlined"
-                            />
-                            <TextField
-                                fullWidth
-                                label="Content"
-                                multiline
-                                rows={4}
-                                value={content}
-                                onChange={(e) => setContent(e.target.value)}
-                                variant="outlined"
-                            />
-                            <Button variant="contained" color="primary" onClick={addNote} sx={{ alignSelf: 'center' }}>
-                                Add Note
-                            </Button>
-                        </Box>
-                    </Box>
-                    <Box flex={1}>
-                        <Typography variant="h4" gutterBottom sx={{ textAlign: 'center', marginBottom: 4 }}>
-                            Notes List
-                        </Typography>
-                        <Grid container spacing={3}>
-                            {notes.map((note) => (
-                                <Grid item xs={12} key={note.id}>
-                                    <Card elevation={3} sx={{ height: '100%' }}>
-                                        <CardContent>
-                                            <Typography variant="h6" gutterBottom>
-                                                {note.title}
-                                            </Typography>
-                                            <Typography variant="body2" color="text.secondary">
-                                                {note.content}
-                                            </Typography>
-                                        </CardContent>
-                                        {/* <CardActions>
-                                            <Button size="small" color="primary">
-                                                Edit
-                                            </Button>
-                                            <Button size="small" color="secondary">
-                                                Delete
-                                            </Button>
-                                        </CardActions> */}
-                                    </Card>
-                                </Grid>
-                            ))}
-                        </Grid>
-                    </Box>
-                </Box>
-            </Container>
-        </Paper>
-    );
-};
+        <main className="notes-page">
+            <div className="notes-workspace">
+                <header className="notes-banner">
+                    <span className="notes-icon notes-icon-banner" aria-hidden="true" />
+                    <h1>Notes</h1>
+                </header>
 
-export default Notes;
+                <div className="notes-columns">
+                    <form className="notes-editor" aria-labelledby="new-note" onSubmit={addNote}>
+                        <h2 id="new-note">New note</h2>
+                        <TextField label="Title" value={title} required disabled={saving} fullWidth
+                            inputProps={{ maxLength: 100 }}
+                            onChange={(event) => setTitle(event.target.value)} />
+                        <TextField label="Content" value={content} required multiline minRows={5} fullWidth
+                            disabled={saving} onChange={(event) => setContent(event.target.value)} />
+                        {saveError && <Alert severity="error">Couldn’t save your note. Try again.</Alert>}
+                        <Button type="submit" variant="contained" size="large" disableElevation
+                            disabled={saving || loading || loadError || !title.trim() || !content.trim()}>
+                            {saving ? 'Saving…' : 'Add note'}
+                        </Button>
+                    </form>
+
+                    <section className="notes-library" aria-labelledby="saved-notes" aria-busy={loading}>
+                        <div className="notes-library-heading">
+                            <h2 id="saved-notes">Saved notes</h2>
+                            {!loading && !loadError && (
+                                <span className="notes-count">
+                                    {notes.length} {notes.length === 1 ? 'note' : 'notes'}
+                                </span>
+                            )}
+                        </div>
+                        {loading && (
+                            <div className="notes-placeholder" role="status">
+                                <CircularProgress size={24} aria-hidden="true" />
+                                <p>Loading notes…</p>
+                            </div>
+                        )}
+                        {loadError && (
+                            <Alert severity="error" action={
+                                <Button color="inherit" size="small" onClick={() => loadNotes()}>Retry</Button>
+                            }>
+                                Couldn’t load notes. Try again.
+                            </Alert>
+                        )}
+                        {!loading && !loadError && notes.length === 0 && (
+                            <div className="notes-placeholder">
+                                <span className="notes-icon notes-icon-empty" aria-hidden="true" />
+                                <p>No notes yet.</p>
+                                <span>Use the editor to add your first note.</span>
+                            </div>
+                        )}
+                        {notes.length > 0 && (
+                            <div className="notes-list">
+                                {notes.map((note) => (
+                                    <article className="notes-card" key={note.id}>
+                                        {note.created_at && (
+                                            <time dateTime={note.created_at}>
+                                                {noteDate.format(new Date(note.created_at))}
+                                            </time>
+                                        )}
+                                        <h3>{note.title}</h3>
+                                        <p>{note.content}</p>
+                                    </article>
+                                ))}
+                            </div>
+                        )}
+                    </section>
+                </div>
+            </div>
+        </main>
+    );
+}

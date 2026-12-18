@@ -10,6 +10,7 @@ RUN npm install -g serve@14.2.4
 
 COPY . /app/
 
+ARG REACT_APP_API
 RUN DISABLE_ESLINT_PLUGIN=true npm run build
 
 ENV HOME=/tmp
