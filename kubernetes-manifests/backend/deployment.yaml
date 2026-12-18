@@ -27,6 +27,40 @@ spec:
         runAsNonRoot: true
         runAsUser: 1000
         fsGroup: 2000
+      initContainers:
+      - name: wait-for-postgres
+        image: postgres:15-alpine
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+              - ALL
+        env:
+          - name: PGHOST
+            value: postgres-svc
+          - name: PGPORT
+            value: "5432"
+          - name: PGDATABASE
+            value: mydatabase
+          - name: PGUSER
+            valueFrom:
+              secretKeyRef:
+                name: postgres-sec
+                key: username
+          - name: PGPASSWORD
+            valueFrom:
+              secretKeyRef:
+                name: postgres-sec
+                key: password
+          - name: PGCONNECT_TIMEOUT
+            value: "5"
+        command:
+          - /bin/sh
+          - -ec
+          - |
+            until psql -X -w -tAc 'SELECT 1' >/dev/null; do
+              sleep 5
+            done
       containers:
       - name: api
         image: 568339496002.dkr.ecr.us-west-2.amazonaws.com/backend:10
@@ -44,8 +78,6 @@ spec:
             cpu: 500m
             memory: 512Mi
         env:
-          - name: POSTGRES_CONN_STR
-            value: postgresql://$(POSTGRES_USERNAME):$(POSTGRES_PASSWORD)@postgres-svc:5432/mydatabase
           - name: POSTGRES_USERNAME
             valueFrom:
               secretKeyRef:
@@ -58,8 +90,17 @@ spec:
                 key: password
           - name: POSTGRES_DB
             value: mydatabase
+          - name: POSTGRES_CONN_STR
+            value: postgresql://$(POSTGRES_USERNAME):$(POSTGRES_PASSWORD)@postgres-svc:5432/mydatabase
         ports:
         - containerPort: 8000
+        startupProbe:
+          httpGet:
+            path: /api
+            port: 8000
+          periodSeconds: 5
+          timeoutSeconds: 3
+          failureThreshold: 60
         livenessProbe: 
           httpGet:
             path: /api
@@ -74,3 +115,9 @@ spec:
           initialDelaySeconds: 5
           periodSeconds: 5
           successThreshold: 1
+        volumeMounts:
+        - name: staticfiles
+          mountPath: /home/devops-backend/staticfiles
+      volumes:
+      - name: staticfiles
+        emptyDir: {}

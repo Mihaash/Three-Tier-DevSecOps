@@ -5,6 +5,8 @@ metadata:
   name: postgres
 spec: 
   replicas: 1
+  strategy:
+    type: Recreate
   selector:
     matchLabels:
       app: postgres
@@ -38,23 +40,28 @@ spec:
                 key: password
           - name: POSTGRES_DB
             value: mydatabase
-        livenessProbe:
+        startupProbe:
           exec:
             command:
               - /bin/sh
-              - -c
-              - pg_isready -h 127.0.0.1 -p 5432
-          initialDelaySeconds: 15
+              - -ec
+              - pg_isready -h 127.0.0.1 -p 5432 -U "$POSTGRES_USER" -d "$POSTGRES_DB"
+          periodSeconds: 5
+          timeoutSeconds: 5
+          failureThreshold: 60
+        livenessProbe:
+          tcpSocket:
+            port: 5432
           periodSeconds: 10
           timeoutSeconds: 5
         readinessProbe:
           exec:
             command:
               - /bin/sh
-              - -c
-              - pg_isready -h 127.0.0.1 -p 5432
-          initialDelaySeconds: 5
+              - -ec
+              - pg_isready -h 127.0.0.1 -p 5432 -U "$POSTGRES_USER" -d "$POSTGRES_DB"
           periodSeconds: 5
+          timeoutSeconds: 5
         volumeMounts:
           - name: postgres-volume
             mountPath: /var/lib/postgresql/data
