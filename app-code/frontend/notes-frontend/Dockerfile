@@ -1,21 +1,22 @@
-# frontend/Dockerfile
 FROM node:18-alpine
 
-# Set working directory
 WORKDIR /app
 
-# Install the versions pinned in the lockfile
 COPY package.json package-lock.json ./
+
 RUN npm ci
 
-# Copy the rest of the application files
+RUN npm install -g serve@14.2.4
+
 COPY . /app/
 
-# Build the React app
 RUN DISABLE_ESLINT_PLUGIN=true npm run build
 
-# Expose port 3000
+ENV HOME=/tmp
+ENV NPM_CONFIG_CACHE=/tmp/.npm
+
+USER 1001
+
 EXPOSE 3000
 
-# Serve the built files
-CMD ["npx", "serve", "-s", "build", "-l", "3000"]
+CMD ["serve", "-s", "build", "-l", "3000"]
