@@ -63,7 +63,7 @@ spec:
             done
       containers:
       - name: api
-        image: 568339496002.dkr.ecr.us-west-2.amazonaws.com/backend:11
+        image: 568339496002.dkr.ecr.us-west-2.amazonaws.com/backend:12
         imagePullPolicy: Always
         securityContext:
           allowPrivilegeEscalation: false
