@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
-    Alert, Button, CircularProgress, TextField,
+    Alert, Button, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, TextField,
 } from '@mui/material';
 import api from '../axios';
 import './Notes.css';
@@ -16,6 +16,9 @@ export default function Notes() {
     const [saving, setSaving] = useState(false);
     const [loadError, setLoadError] = useState(false);
     const [saveError, setSaveError] = useState(false);
+    const [noteToDelete, setNoteToDelete] = useState(null);
+    const [deleting, setDeleting] = useState(false);
+    const [deleteError, setDeleteError] = useState(false);
 
     const loadNotes = useCallback(async (signal) => {
         setLoading(true);
@@ -51,6 +54,30 @@ export default function Notes() {
             setSaveError(true);
         } finally {
             setSaving(false);
+        }
+    }
+
+    function closeDeleteDialog() {
+        setNoteToDelete(null);
+        setDeleteError(false);
+    }
+
+    async function deleteNote() {
+        if (!noteToDelete || deleting) return;
+
+        const { id } = noteToDelete;
+        setDeleting(true);
+        setDeleteError(false);
+        try {
+            await api.delete(`${notesPath}${id}/`, {
+                validateStatus: (status) => status === 204 || status === 404,
+            });
+            setNotes((current) => current.filter((note) => note.id !== id));
+            closeDeleteDialog();
+        } catch {
+            setDeleteError(true);
+        } finally {
+            setDeleting(false);
         }
     }
 
@@ -117,6 +144,11 @@ export default function Notes() {
                                         )}
                                         <h3>{note.title}</h3>
                                         <p>{note.content}</p>
+                                        <Button className="notes-delete-button" type="button" size="small" color="error"
+                                            aria-label={`Delete ${note.title}`}
+                                            onClick={() => setNoteToDelete(note)}>
+                                            Delete
+                                        </Button>
                                     </article>
                                 ))}
                             </div>
@@ -124,6 +156,22 @@ export default function Notes() {
                     </section>
                 </div>
             </div>
+            <Dialog open={noteToDelete !== null} onClose={deleting ? undefined : closeDeleteDialog}
+                aria-labelledby="delete-note-title" aria-describedby="delete-note-description">
+                <DialogTitle id="delete-note-title">Delete note?</DialogTitle>
+                <DialogContent sx={{ overflowWrap: 'anywhere' }}>
+                    <span id="delete-note-description">“{noteToDelete?.title}” will be permanently deleted.</span>
+                    {deleteError && (
+                        <Alert severity="error" sx={{ mt: 2 }}>Couldn’t delete this note. Try again.</Alert>
+                    )}
+                </DialogContent>
+                <DialogActions>
+                    <Button autoFocus disabled={deleting} onClick={closeDeleteDialog}>Cancel</Button>
+                    <Button variant="contained" color="error" disabled={deleting} onClick={deleteNote}>
+                        {deleting ? 'Deleting…' : 'Delete'}
+                    </Button>
+                </DialogActions>
+            </Dialog>
         </main>
     );
 }

@@ -237,6 +237,11 @@
     white-space: pre-wrap;
 }
 
+.notes-card .notes-delete-button {
+    margin-top: 12px;
+    min-height: 36px;
+}
+
 @media (max-width: 720px) {
     .notes-columns {
         grid-template-columns: minmax(0, 1fr);
