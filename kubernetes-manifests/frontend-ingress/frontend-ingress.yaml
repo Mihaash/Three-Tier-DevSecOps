@@ -10,7 +10,7 @@ metadata:
 spec:
   ingressClassName: alb
   rules:
-    - host: www.dovz.shop
+    - host: www.mihaash.shop
       http:
         paths:
           - path: /api
