@@ -14,6 +14,7 @@ Notes is a responsive web application for creating, viewing and deleting saved n
 - [Project screenshots](#project-screenshots)
 - [Architecture and data flow](#architecture)
 - [CI/CD and GitOps workflow](#cicd-and-gitops-workflow)
+- [Monitoring and observability](#monitoring-and-observability)
 - [Technology stack](#technology-stack)
 - [Repository map](#repository-map)
 - [AWS deployment workflow](#aws-deployment-workflow)
@@ -51,19 +52,19 @@ The AWS console shows both internet-facing load balancers in Oregon. The selecte
 The CI environment and EKS runtime are distinct. Terraform provisions the Jenkins infrastructure; the EKS cluster is created separately using eksctl. GitHub holds source and desired Kubernetes configuration, ECR stores image artifacts, and Argo CD reconciles manifests.
 
 ```mermaid
-flowchart TB
+graph TB
     Dev["Developer"] -->|"Commit / push"| Git["GitHub repository"]
-    Git -->|"Push / pull request"| Secrets["GitHub Actions<br/>Gitleaks secret audit"]
+    Git -->|"Push / pull request"| Secrets["GitHub Actions - Gitleaks secret audit"]
 
-    subgraph AWS["AWS · us-west-2"]
+    subgraph AWS ["AWS - us-west-2"]
         direction TB
-        TF["Terraform"] --> State[("S3 encrypted state<br/>DynamoDB state lock")]
-        subgraph CI["CI infrastructure · Jenkins VPC"]
+        TF["Terraform"] --> State[("S3 encrypted state - DynamoDB state lock")]
+        subgraph CI ["CI infrastructure - Jenkins VPC"]
             direction LR
-            J["Jenkins on EC2<br/>Ubuntu 22.04"]
-            Sonar["SonarQube<br/>Static analysis and quality gate"]
+            J["Jenkins on EC2 - Ubuntu 22.04"]
+            Sonar["SonarQube - Static analysis and quality gate"]
             ODC["OWASP Dependency-Check"]
-            Trivy["Trivy<br/>Source and image scans"]
+            Trivy["Trivy - Source and image scans"]
             Docker["Docker build"]
             J --> Sonar
             J --> ODC
@@ -71,23 +72,23 @@ flowchart TB
             J --> Docker
         end
         TF -->|"Provision EC2, network and IAM"| J
-        ECR[("Amazon ECR<br/>frontend / backend")]
+        ECR[("Amazon ECR - frontend / backend")]
         Docker -->|"Push images"| ECR
 
-        subgraph Runtime["Amazon EKS"]
+        subgraph Runtime ["Amazon EKS"]
             direction TB
-            Argo["Argo CD<br/>argocd namespace"]
-            LBC["AWS Load Balancer Controller<br/>kube-system"]
-            subgraph App["three-tier namespace"]
+            Argo["Argo CD - argocd namespace"]
+            LBC["AWS Load Balancer Controller - kube-system"]
+            subgraph App ["three-tier namespace"]
                 direction LR
-                F["React frontend<br/>2 replicas"]
-                B["Django API<br/>2 replicas"]
-                DB[("PostgreSQL 15<br/>1 replica")]
+                F["React frontend - 2 replicas"]
+                B["Django API - 2 replicas"]
+                DB[("PostgreSQL 15 - 1 replica")]
                 PVC[("PVC / hostPath PV")]
-                B -->|"SQL · 5432"| DB
+                B -->|"SQL - 5432"| DB
                 DB --- PVC
             end
-            subgraph Obs["monitoring namespace"]
+            subgraph Obs ["monitoring namespace"]
                 P["Prometheus"]
                 G["Grafana"]
                 P --> G
@@ -96,8 +97,8 @@ flowchart TB
             P -.->|"Collect cluster metrics"| App
         end
         ALB["Internet-facing frontend ALB"]
-        ALB -->|"/ · 3000"| F
-        ALB -->|"/api · 8000"| B
+        ALB -->|"/ - 3000"| F
+        ALB -->|"/api - 8000"| B
         LBC -.->|"Reconcile Ingress and targets"| ALB
         ECR -->|"Kubelet pulls images"| F
         ECR -->|"Kubelet pulls images"| B
@@ -106,7 +107,7 @@ flowchart TB
     Git -->|"Checkout"| J
     J -.->|"Manifest update in numbered-tag workflow"| Git
     Git -->|"Watch desired revision"| Argo
-    User["Web browser"] -->|"HTTP · port 80"| ALB
+    User["Web browser"] -->|"HTTP - port 80"| ALB
 ```
 
 The dashed lines represent configuration, reconciliation or monitoring relationships, rather than the application's HTTP request path. Custom DNS can optionally map a domain to the ALB. The current Ingress definitions use HTTP only.
@@ -114,22 +115,22 @@ The dashed lines represent configuration, reconciliation or monitoring relations
 ### 2. Kubernetes network and storage architecture
 
 ```mermaid
-flowchart LR
+graph LR
     Client["Browser"] -->|"HTTP 80"| WebALB["Frontend ALB"]
     Client -.->|"Optional API hostname"| APIALB["Backend ALB"]
 
-    subgraph K8S["EKS · namespace three-tier"]
+    subgraph K8S ["EKS - namespace three-tier"]
         direction TB
         FI["frontend-ingress"]
         BI["backend-ingress"]
-        FS["frontend<br/>ClusterIP :3000"]
-        BS["api<br/>ClusterIP :8000"]
-        FP["Frontend pods × 2<br/>React static build"]
-        BP["API pods × 2<br/>Django REST API"]
-        PG["postgres-svc<br/>ClusterIP :5432"]
-        DB["Postgres pod × 1"]
-        Claim["postgres-volume-claim<br/>1 GiB · RWO"]
-        PV[("postgres-pv<br/>hostPath /data/postgres")]
+        FS["frontend - ClusterIP :3000"]
+        BS["api - ClusterIP :8000"]
+        FP["Frontend pods x 2 - React static build"]
+        BP["API pods x 2 - Django REST API"]
+        PG["postgres-svc - ClusterIP :5432"]
+        DB["Postgres pod x 1"]
+        Claim["postgres-volume-claim - 1 GiB - RWO"]
+        PV[("postgres-pv - hostPath /data/postgres")]
         DBSecret["postgres-sec"]
         PullSecret["ecr-registry-secret"]
 
@@ -174,8 +175,8 @@ The AWS Load Balancer Controller uses `target-type: ip`. The ALB therefore regis
 ### 3. Pipeline checked into the repository
 
 ```mermaid
-flowchart TD
-    Start["Jenkins job starts"] --> Checkout["Clean workspace<br/>Checkout GitHub main"]
+graph TD
+    Start["Jenkins job starts"] --> Checkout["Clean workspace - Checkout GitHub main"]
     Checkout --> SAST["SonarQube analysis"]
     SAST --> Gate["Quality gate report"]
     Gate --> SCA["OWASP Dependency-Check"]
@@ -183,7 +184,7 @@ flowchart TD
     FS --> Build["Docker build"]
     Build --> Push["Push ECR image :BUILD_NUMBER"]
     Push --> Scan["Trivy scan published image"]
-    Scan --> Change["Checkout manifest Git<br/>Update deployment image tag"]
+    Scan --> Change["Checkout manifest Git - Update deployment image tag"]
     Change --> Commit["Commit and push"]
     Commit --> Sync["Argo CD sync"]
     Sync --> Rollout["Deployment rollout"]
@@ -215,9 +216,9 @@ GitHub Actions separately runs Gitleaks through [secret-scan.yml](.github/workfl
 The recent Jenkins job configuration shown in deployment logs differs from the checked-in scripts: the job builds and scans a local image, pushes the `latest` tag only, verifies the image in ECR, and archives reports. A quality-gate failure can mark a development build `UNSTABLE` without stopping publication.
 
 ```mermaid
-flowchart LR
+graph LR
     A["GitHub main"] --> J["Jenkins"]
-    J --> Q["SonarQube + dependency scan<br/>Trivy filesystem scan"]
+    J --> Q["SonarQube + dependency scan - Trivy filesystem scan"]
     Q --> B["Docker build :latest"]
     B --> T["Trivy image scan"]
     T --> E[("Amazon ECR :latest")]
@@ -233,6 +234,20 @@ An ECR push is not a Kubernetes rollout. If the Git manifest still uses the same
 After publishing an intentional latest-only release, verify the published images and their digests in ECR. Refresh the affected Kubernetes Deployment and confirm that the rollout finishes successfully.
 
 For reproducible GitOps releases, prefer unique build tags (or immutable image digests), scan before publication, commit the verified reference to this repository, then let Argo CD reconcile. Do not mix numbered-tag and latest-only release conventions unintentionally.
+
+## Monitoring and observability
+
+```mermaid
+graph LR
+    EKS[Amazon EKS] --> NE[Node Exporter]
+    EKS --> KSM[Kube State Metrics]
+    NE --> P[Prometheus]
+    KSM --> P
+    P --> G[Grafana]
+    P --> AM[Alertmanager]
+```
+
+The monitoring stack is installed separately from the application workloads.
 
 ## Technology stack
 
@@ -277,19 +292,19 @@ The [Terraform module](jenkins-server-terraform/) provisions the following resou
 | Remote state | S3, encryption enabled, DynamoDB lock table |
 
 ```mermaid
-flowchart LR
+graph LR
     Terraform["Terraform CLI"] -->|"State and locking"| State[("S3 + DynamoDB")]
     Terraform --> VPC["VPC 10.0.0.0/16"]
-    subgraph Network["Jenkins network"]
+    subgraph Network ["Jenkins network"]
         IGW["Internet Gateway"] --> RT["Public route table"]
         RT --> Subnet["Public subnet 10.0.1.0/24"]
-        Subnet --> EC2["EC2 · Ubuntu 22.04"]
+        Subnet --> EC2["EC2 - Ubuntu 22.04"]
         SG["Security group"] -.-> EC2
         IAM["IAM instance profile"] -.-> EC2
     end
     VPC --> Subnet
     EC2 --> Bootstrap["Cloud-init: tools-install.sh"]
-    Bootstrap --> Tools["Jenkins · Docker · SonarQube<br/>AWS CLI · kubectl · eksctl · Terraform · Trivy · Helm"]
+    Bootstrap --> Tools["Jenkins - Docker - SonarQube - AWS CLI - kubectl - eksctl - Terraform - Trivy - Helm"]
 ```
 
 Before applying, configure your own state bucket, DynamoDB lock table and EC2 key pair in the module; review and restrict ingress rules. The state backend resources must exist before initialization.
