@@ -8,13 +8,41 @@ Notes is a responsive web application for creating, viewing and deleting saved n
 - **AWS region:** `us-west-2` (Oregon)
 - **Application namespace:** `three-tier`
 - **Scope:** educational deployment; production hardening and strict security gates are not yet complete.
+
 ## Contents
 
+- [Project screenshots](#project-screenshots)
 - [Architecture and data flow](#architecture)
 - [CI/CD and GitOps workflow](#cicd-and-gitops-workflow)
 - [Technology stack](#technology-stack)
 - [Repository map](#repository-map)
 - [AWS deployment workflow](#aws-deployment-workflow)
+
+## Project screenshots
+
+### Notes application
+
+![Notes app with the new note form and an empty saved notes panel](images/output.png)
+
+The deployed Notes interface, opened through the frontend Application Load Balancer. The left panel contains the note editor, and the right panel shows the empty state before the first note is saved.
+
+### Jenkins frontend pipeline
+
+![Jenkins frontend job showing stage timings, scan artifacts, and a failed SonarQube quality gate](images/jenkins.png)
+
+The Stage View shows the frontend checkout, code and dependency scans, Docker build, image scan, and ECR publication and verification stages. The page also lists the archived Dependency-Check and Trivy reports and shows a failed SonarQube quality gate.
+
+### Argo CD deployment
+
+![Argo CD dashboard showing five applications marked Healthy and Synced](images/argo%20cd.png)
+
+Argo CD shows the frontend, backend, database, and both Ingress applications as **Healthy** and **Synced** in the `three-tier` namespace at the time of capture.
+
+### AWS Application Load Balancers
+
+![AWS EC2 console showing the active frontend and backend Application Load Balancers](images/aws.png)
+
+The AWS console shows both internet-facing load balancers in Oregon. The selected frontend ALB's DNS name is the address shown in the Notes application screenshot.
 
 ## Architecture
 
